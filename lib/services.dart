@@ -17,6 +17,10 @@ String errText(Object e) {
     final m = e.message.toLowerCase();
     if (m.contains('invalid login')) return 'Identifiant ou mot de passe incorrect.';
     if (m.contains('already')) return 'Cet identifiant existe déjà.';
+    if (m.contains('database error')) {
+      return 'Code incorrect ou identifiant déjà utilisé.';
+    }
+    if (m.contains('password')) return 'Mot de passe trop court (6 caractères minimum).';
     return e.message;
   }
   if (e is PostgrestException) {
@@ -34,6 +38,26 @@ Future<void> signIn(String identifiant, String password) async {
 }
 
 Future<void> signOut() => db.auth.signOut();
+
+/// Inscription par le responsable lui-même (validée ensuite par l'administrateur).
+Future<void> signUpSelf({
+  required String identifiant,
+  required String nomComplet,
+  required String password,
+  required String secteur,
+  required String code,
+}) async {
+  await db.auth.signUp(
+    email: emailFor(identifiant),
+    password: password,
+    data: {
+      'identifiant': identifiant.trim().toLowerCase(),
+      'nom_complet': nomComplet.trim(),
+      'secteur': secteur,
+      'code': code.trim(),
+    },
+  );
+}
 
 Future<Profile?> loadMyProfile() async {
   final uid = db.auth.currentUser?.id;
@@ -131,6 +155,7 @@ Future<void> createResponsable({
   required String password,
   required List<String> sectors,
   required bool voitTout,
+  String role = 'responsable',
 }) async {
   final temp = SupabaseClient(supabaseUrl, supabaseAnonKey);
   try {
@@ -144,7 +169,7 @@ Future<void> createResponsable({
       'id': user.id,
       'identifiant': identifiant.trim().toLowerCase(),
       'nom_complet': nomComplet.trim(),
-      'role': 'responsable',
+      'role': role,
       'voit_tout': voitTout,
     });
     await saveAssignments(user.id, sectors, voitTout);

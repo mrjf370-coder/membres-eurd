@@ -67,7 +67,11 @@ class _AuthGateState extends State<AuthGate> {
       );
     }
     if (profile != null) {
-      return HomeShell(key: ValueKey(profile!.id), profile: profile!);
+      final p = profile!;
+      if (!p.isAdmin && p.assignes.isEmpty && !p.voitTout) {
+        return PendingPage(name: p.nomComplet, onRefresh: _load);
+      }
+      return HomeShell(key: ValueKey(p.id), profile: p);
     }
     if (db.auth.currentSession != null) {
       // Connecté mais sans profil (accès retiré) ou erreur réseau
@@ -102,6 +106,51 @@ class _AuthGateState extends State<AuthGate> {
   }
 }
 
+class PendingPage extends StatelessWidget {
+  final String name;
+  final Future<void> Function() onRefresh;
+  const PendingPage({super.key, required this.name, required this.onRefresh});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.hourglass_top, size: 56, color: gold),
+              const SizedBox(height: 14),
+              Text(
+                'Bienvenue $name',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: navy,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Votre compte est créé. L’administrateur doit maintenant vous attribuer vos secteurs. Revenez dans un moment et appuyez sur « Actualiser ».',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                onPressed: onRefresh,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Actualiser'),
+              ),
+              TextButton(onPressed: signOut, child: const Text('Se déconnecter')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -112,24 +161,69 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final idCtrl = TextEditingController();
   final pwdCtrl = TextEditingController();
+  final nameCtrl = TextEditingController();
+  final codeCtrl = TextEditingController();
+  String? secteur;
   bool busy = false;
   bool hide = true;
+  bool register = false;
 
   @override
   void dispose() {
     idCtrl.dispose();
     pwdCtrl.dispose();
+    nameCtrl.dispose();
+    codeCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _login() async {
-    if (idCtrl.text.trim().isEmpty || pwdCtrl.text.isEmpty) {
+  Future<void> _submit() async {
+    final id = idCtrl.text.trim().toLowerCase();
+    if (id.isEmpty || pwdCtrl.text.isEmpty) {
       showMsg(context, 'Saisissez votre identifiant et votre mot de passe.', error: true);
       return;
     }
+    if (register) {
+      if (nameCtrl.text.trim().isEmpty) {
+        showMsg(context, 'Saisissez votre nom et prénoms.', error: true);
+        return;
+      }
+      if (!RegExp(r'^[a-z0-9._-]{3,}$').hasMatch(id)) {
+        showMsg(context,
+            'Identifiant : 3 caractères minimum, sans espace ni accent (ex: kouame.m).',
+            error: true);
+        return;
+      }
+      if (pwdCtrl.text.length < 6) {
+        showMsg(context, 'Le mot de passe doit contenir au moins 6 caractères.', error: true);
+        return;
+      }
+      if (secteur == null) {
+        showMsg(context, 'Choisissez votre secteur.', error: true);
+        return;
+      }
+      if (codeCtrl.text.trim().isEmpty) {
+        showMsg(context, 'Saisissez le code donné par le secrétariat.', error: true);
+        return;
+      }
+    }
     setState(() => busy = true);
     try {
-      await signIn(idCtrl.text, pwdCtrl.text);
+      if (register) {
+        await signUpSelf(
+          identifiant: id,
+          nomComplet: nameCtrl.text,
+          password: pwdCtrl.text,
+          secteur: secteur!,
+          code: codeCtrl.text,
+        );
+        if (db.auth.currentSession == null) {
+          // Connexion explicite si l'inscription ne connecte pas automatiquement
+          await signIn(id, pwdCtrl.text);
+        }
+      } else {
+        await signIn(id, pwdCtrl.text);
+      }
     } catch (e) {
       if (mounted) showMsg(context, errText(e), error: true);
     } finally {
@@ -179,9 +273,9 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Espace réservé aux responsables',
-                    style: TextStyle(color: gold, fontSize: 12, letterSpacing: 1.2),
+                  Text(
+                    register ? 'Créer mon compte responsable' : 'Espace réservé aux responsables',
+                    style: const TextStyle(color: gold, fontSize: 12, letterSpacing: 1.2),
                   ),
                   const SizedBox(height: 30),
                   Container(
@@ -192,35 +286,69 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     child: Column(
                       children: [
+                        if (register) ...[
+                          TextField(
+                            controller: nameCtrl,
+                            textCapitalization: TextCapitalization.words,
+                            decoration: const InputDecoration(
+                              prefixIcon: Icon(Icons.badge_outlined),
+                              hintText: 'Nom et prénoms',
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
                         TextField(
                           controller: idCtrl,
                           autocorrect: false,
                           textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            prefixIcon: Icon(Icons.person_outline),
-                            hintText: 'Identifiant',
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.person_outline),
+                            hintText: register ? 'Choisir un identifiant' : 'Identifiant',
                           ),
                         ),
                         const SizedBox(height: 14),
                         TextField(
                           controller: pwdCtrl,
                           obscureText: hide,
-                          onSubmitted: (_) => _login(),
+                          onSubmitted: (_) => register ? null : _submit(),
                           decoration: InputDecoration(
                             prefixIcon: const Icon(Icons.lock_outline),
-                            hintText: 'Mot de passe',
+                            hintText: register ? 'Choisir un mot de passe' : 'Mot de passe',
                             suffixIcon: IconButton(
                               icon: Icon(hide ? Icons.visibility_off : Icons.visibility),
                               onPressed: () => setState(() => hide = !hide),
                             ),
                           ),
                         ),
+                        if (register) ...[
+                          const SizedBox(height: 14),
+                          DropdownButtonFormField<String>(
+                            value: secteur,
+                            decoration: const InputDecoration(
+                              prefixIcon: Icon(Icons.groups_outlined),
+                              hintText: 'Mon secteur',
+                            ),
+                            items: secteurs
+                                .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                                .toList(),
+                            onChanged: (v) => setState(() => secteur = v),
+                          ),
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: codeCtrl,
+                            autocorrect: false,
+                            decoration: const InputDecoration(
+                              prefixIcon: Icon(Icons.vpn_key_outlined),
+                              hintText: 'Code du secrétariat',
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 20),
                         SizedBox(
                           width: double.infinity,
                           height: 52,
                           child: ElevatedButton(
-                            onPressed: busy ? null : _login,
+                            onPressed: busy ? null : _submit,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: navy,
                               foregroundColor: Colors.white,
@@ -237,10 +365,19 @@ class _LoginPageState extends State<LoginPage> {
                                       color: gold,
                                     ),
                                   )
-                                : const Text(
-                                    'SE CONNECTER',
-                                    style: TextStyle(fontWeight: FontWeight.w800),
+                                : Text(
+                                    register ? 'CRÉER MON COMPTE' : 'SE CONNECTER',
+                                    style: const TextStyle(fontWeight: FontWeight.w800),
                                   ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextButton(
+                          onPressed: busy ? null : () => setState(() => register = !register),
+                          child: Text(
+                            register
+                                ? 'J’ai déjà un compte : me connecter'
+                                : 'Première fois ? Créer mon compte',
                           ),
                         ),
                       ],

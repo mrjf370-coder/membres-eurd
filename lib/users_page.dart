@@ -11,7 +11,8 @@ class _AccessResult {
   final String password;
   final List<String> sectors;
   final bool voitTout;
-  _AccessResult(this.identifiant, this.nomComplet, this.password, this.sectors, this.voitTout);
+  final bool secretaire;
+  _AccessResult(this.identifiant, this.nomComplet, this.password, this.sectors, this.voitTout, this.secretaire);
 }
 
 class UsersPage extends StatefulWidget {
@@ -59,6 +60,7 @@ class _UsersPageState extends State<UsersPage> {
         password: r.password,
         sectors: r.sectors,
         voitTout: r.voitTout,
+        role: r.secretaire ? 'admin' : 'responsable',
       );
       if (mounted) showMsg(context, 'Compte créé pour ${r.nomComplet}.');
       await reload();
@@ -286,6 +288,7 @@ class _AccessDialogState extends State<_AccessDialog> {
   final pwdCtrl = TextEditingController();
   late final Set<String> selected;
   late bool voitTout;
+  bool secretaire = false;
   String? error;
 
   bool get creating => widget.existing == null;
@@ -330,6 +333,7 @@ class _AccessDialogState extends State<_AccessDialog> {
         pwdCtrl.text,
         selected.toList(),
         voitTout,
+        secretaire,
       ),
     );
   }
@@ -363,6 +367,14 @@ class _AccessDialogState extends State<_AccessDialog> {
                 ),
                 const SizedBox(height: 14),
               ],
+              if (creating)
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Compte secrétaire (accès à tous les secteurs)'),
+                  value: secretaire,
+                  onChanged: (v) => setState(() => secretaire = v),
+                ),
               const Text('Secteurs attribués (lecture + modification)',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
               ...secteurs.map(
