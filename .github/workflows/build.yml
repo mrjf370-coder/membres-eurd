@@ -31,6 +31,7 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
 
   web:
+    needs: apk
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -42,11 +43,12 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: Membres-EURD-PK18-WEB
-          path: build/web
+          name: Membres-EURD-PK18-APK
+          path: apk_dl
+      - run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+      - run: cp apk_dl/app-release.apk build/web/membres-eurd.apk
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
