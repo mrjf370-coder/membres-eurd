@@ -162,7 +162,6 @@ class _LoginPageState extends State<LoginPage> {
   final idCtrl = TextEditingController();
   final pwdCtrl = TextEditingController();
   final nameCtrl = TextEditingController();
-  final codeCtrl = TextEditingController();
   String? secteur;
   String profession = 'responsable';
   int places = 0;
@@ -175,7 +174,6 @@ class _LoginPageState extends State<LoginPage> {
     idCtrl.dispose();
     pwdCtrl.dispose();
     nameCtrl.dispose();
-    codeCtrl.dispose();
     super.dispose();
   }
 
@@ -216,10 +214,6 @@ class _LoginPageState extends State<LoginPage> {
         showMsg(context, 'Choisissez votre secteur.', error: true);
         return;
       }
-      if (codeCtrl.text.trim().isEmpty) {
-        showMsg(context, 'Saisissez le code donné par le secrétariat.', error: true);
-        return;
-      }
     }
     setState(() => busy = true);
     try {
@@ -230,7 +224,6 @@ class _LoginPageState extends State<LoginPage> {
           password: pwdCtrl.text,
           profession: profession,
           secteur: profession == 'responsable' ? secteur : null,
-          code: codeCtrl.text,
         );
         if (db.auth.currentSession == null) {
           // Connexion explicite si l'inscription ne connecte pas automatiquement
@@ -382,15 +375,6 @@ class _LoginPageState extends State<LoginPage> {
                               onChanged: (v) => setState(() => secteur = v),
                             ),
                           ],
-                          const SizedBox(height: 14),
-                          TextField(
-                            controller: codeCtrl,
-                            autocorrect: false,
-                            decoration: const InputDecoration(
-                              prefixIcon: Icon(Icons.vpn_key_outlined),
-                              hintText: 'Code d’accès (donné par le secrétariat)',
-                            ),
-                          ),
                         ],
                         const SizedBox(height: 20),
                         SizedBox(

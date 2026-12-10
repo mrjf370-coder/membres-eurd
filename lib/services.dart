@@ -18,7 +18,7 @@ String errText(Object e) {
     if (m.contains('invalid login')) return 'Identifiant ou mot de passe incorrect.';
     if (m.contains('already')) return 'Cet identifiant existe déjà.';
     if (m.contains('database error')) {
-      return 'Code incorrect ou identifiant déjà utilisé.';
+      return 'Impossible de créer ce compte : identifiant déjà utilisé.';
     }
     if (m.contains('password')) return 'Mot de passe trop court (6 caractères minimum).';
     return e.message;
@@ -60,7 +60,6 @@ Future<void> signUpSelf({
   required String password,
   required String profession, // 'responsable' ou 'secretaire'
   String? secteur,
-  required String code,
 }) async {
   await db.auth.signUp(
     email: emailFor(identifiant),
@@ -70,7 +69,6 @@ Future<void> signUpSelf({
       'nom_complet': nomComplet.trim(),
       'profession': profession,
       if (secteur != null) 'secteur': secteur,
-      'code': code.trim(),
     },
   );
 }
