@@ -367,14 +367,6 @@ class _AccessDialogState extends State<_AccessDialog> {
                 ),
                 const SizedBox(height: 14),
               ],
-              if (creating)
-                SwitchListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Compte secrétaire (accès à tous les secteurs)'),
-                  value: secretaire,
-                  onChanged: (v) => setState(() => secretaire = v),
-                ),
               const Text('Secteurs attribués (lecture + modification)',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
               ...secteurs.map(

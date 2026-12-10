@@ -164,6 +164,8 @@ class _LoginPageState extends State<LoginPage> {
   final nameCtrl = TextEditingController();
   final codeCtrl = TextEditingController();
   String? secteur;
+  String profession = 'responsable';
+  int places = 0;
   bool busy = false;
   bool hide = true;
   bool register = false;
@@ -175,6 +177,18 @@ class _LoginPageState extends State<LoginPage> {
     nameCtrl.dispose();
     codeCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggle() async {
+    setState(() => register = !register);
+    if (register) {
+      final n = await secretairesRestants();
+      if (!mounted) return;
+      setState(() {
+        places = n;
+        if (n <= 0 && profession == 'secretaire') profession = 'responsable';
+      });
+    }
   }
 
   Future<void> _submit() async {
@@ -198,7 +212,7 @@ class _LoginPageState extends State<LoginPage> {
         showMsg(context, 'Le mot de passe doit contenir au moins 6 caractères.', error: true);
         return;
       }
-      if (secteur == null) {
+      if (profession == 'responsable' && secteur == null) {
         showMsg(context, 'Choisissez votre secteur.', error: true);
         return;
       }
@@ -214,7 +228,8 @@ class _LoginPageState extends State<LoginPage> {
           identifiant: id,
           nomComplet: nameCtrl.text,
           password: pwdCtrl.text,
-          secteur: secteur!,
+          profession: profession,
+          secteur: profession == 'responsable' ? secteur : null,
           code: codeCtrl.text,
         );
         if (db.auth.currentSession == null) {
@@ -322,24 +337,58 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         if (register) ...[
                           const SizedBox(height: 14),
-                          DropdownButtonFormField<String>(
-                            value: secteur,
-                            decoration: const InputDecoration(
-                              prefixIcon: Icon(Icons.groups_outlined),
-                              hintText: 'Mon secteur',
+                          const Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Ma profession',
+                              style: TextStyle(
+                                color: navy,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
                             ),
-                            items: secteurs
-                                .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                                .toList(),
-                            onChanged: (v) => setState(() => secteur = v),
                           ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              ChoiceChip(
+                                label: const Text('Responsable de secteur'),
+                                selected: profession == 'responsable',
+                                onSelected: (_) =>
+                                    setState(() => profession = 'responsable'),
+                              ),
+                              if (places > 0)
+                                ChoiceChip(
+                                  label: Text('Secrétaire ($places place${places > 1 ? 's' : ''})'),
+                                  selected: profession == 'secretaire',
+                                  onSelected: (_) =>
+                                      setState(() => profession = 'secretaire'),
+                                ),
+                            ],
+                          ),
+                          if (profession == 'responsable') ...[
+                            const SizedBox(height: 14),
+                            DropdownButtonFormField<String>(
+                              value: secteur,
+                              decoration: const InputDecoration(
+                                prefixIcon: Icon(Icons.groups_outlined),
+                                hintText: 'Mon secteur',
+                              ),
+                              items: secteurs
+                                  .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                                  .toList(),
+                              onChanged: (v) => setState(() => secteur = v),
+                            ),
+                          ],
                           const SizedBox(height: 14),
                           TextField(
                             controller: codeCtrl,
                             autocorrect: false,
                             decoration: const InputDecoration(
                               prefixIcon: Icon(Icons.vpn_key_outlined),
-                              hintText: 'Code du secrétariat',
+                              hintText: 'Code d’accès (donné par le secrétariat)',
                             ),
                           ),
                         ],
@@ -373,7 +422,7 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         const SizedBox(height: 6),
                         TextButton(
-                          onPressed: busy ? null : () => setState(() => register = !register),
+                          onPressed: busy ? null : _toggle,
                           child: Text(
                             register
                                 ? 'J’ai déjà un compte : me connecter'

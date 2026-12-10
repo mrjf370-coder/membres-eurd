@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'constants.dart';
 import 'models.dart';
+import 'verses.dart';
 
 class DashboardPage extends StatelessWidget {
   final int memberCount;
@@ -123,6 +124,8 @@ class DashboardPage extends StatelessWidget {
                 fontSize: 13,
               ),
             ),
+            const SizedBox(height: 18),
+            const VerseCard(),
             const SizedBox(height: 25),
 
             // Action principale

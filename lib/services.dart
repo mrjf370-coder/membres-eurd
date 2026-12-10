@@ -27,7 +27,11 @@ String errText(Object e) {
     if (e.code == '42501') return 'Action non autorisée pour votre compte.';
     return e.message;
   }
-  return 'Erreur : vérifiez votre connexion internet.';
+  if (e is StorageException) {
+    return 'Photo : ${e.message}';
+  }
+  final t = e.toString();
+  return 'Erreur (${e.runtimeType}) : ${t.length > 160 ? t.substring(0, 160) : t}';
 }
 
 Future<void> signIn(String identifiant, String password) async {
@@ -39,12 +43,23 @@ Future<void> signIn(String identifiant, String password) async {
 
 Future<void> signOut() => db.auth.signOut();
 
+/// Nombre de postes de secrétaire encore libres (3 au maximum).
+Future<int> secretairesRestants() async {
+  try {
+    final r = await db.rpc('places_secretaires');
+    return (r as num).toInt();
+  } catch (_) {
+    return 0;
+  }
+}
+
 /// Inscription par le responsable lui-même (validée ensuite par l'administrateur).
 Future<void> signUpSelf({
   required String identifiant,
   required String nomComplet,
   required String password,
-  required String secteur,
+  required String profession, // 'responsable' ou 'secretaire'
+  String? secteur,
   required String code,
 }) async {
   await db.auth.signUp(
@@ -53,7 +68,8 @@ Future<void> signUpSelf({
     data: {
       'identifiant': identifiant.trim().toLowerCase(),
       'nom_complet': nomComplet.trim(),
-      'secteur': secteur,
+      'profession': profession,
+      if (secteur != null) 'secteur': secteur,
       'code': code.trim(),
     },
   );
@@ -174,7 +190,9 @@ Future<void> createResponsable({
     });
     await saveAssignments(user.id, sectors, voitTout);
   } finally {
-    await temp.dispose();
+    try {
+      await temp.dispose();
+    } catch (_) {}
   }
 }
 
